@@ -3364,7 +3364,7 @@ XML_SURVEY_TOOL_REPLACE_GROUPS = [
 XML_HEADER = (
     '<?xml version="1.0" standalone="no"?>',
     '<?DataServices DB_Major_Version=17;DB_Minor_Version=01;DB_Build_Version=000;'
-    'DB_Version=EDM 5000.17.1 (17.01.00.000);expandPoint=CD_SCENARIO;?>',
+    'DB_Version=EDM 5000.17.1 (17.01.00.000);expandPoint=CD_CD_SCENARIO;?>',
     '',
     '<export>',
     '<TOPLEVEL>',
@@ -3482,8 +3482,8 @@ def _xml_attr(value):
 
 def xml_add_dp_template_updates(lines, fix_coords=True):
     """为每个被 CD_WELL.slot_name 匹配到的 DP_TEMPLATE 行，在其下方追加 update execsql：
-      1. 把 DB 里 short_name 已经是该井槽名的行改名为 '<井槽名>_old'（腾出槽位名，
-         但排除当前这条模板自身的 template_id）——无论是否勾选都执行；
+      1. 把 DB 里 template_name 已经是该井槽名的行改名为 '<井槽名>_old'（腾出槽位名）
+         ——无论是否勾选都执行；
       2. 把 (site_id, template_id) 行的 short_name / template_name 写成井槽名；
          勾选校正槽口坐标（fix_coords=True）时再追加该 DP_TEMPLATE 行自带的
          template_north / template_east（原样使用，不做旋转）。
@@ -3513,13 +3513,12 @@ def xml_add_dp_template_updates(lines, fix_coords=True):
             slot_sql = _xml_attr(short_nm.replace("'", "''"))
             sid_sql = _xml_attr(sid.replace("'", "''"))
             tid_sql = _xml_attr(tid.replace("'", "''"))
-            if short_nm not in renamed:
-                renamed.add(short_nm)
+            if (sid, short_nm) not in renamed:
+                renamed.add((sid, short_nm))
                 out.append(
                     '<execsql command="update dp_template set '
                     f"short_name='{slot_sql}_old', template_name='{slot_sql}_old' "
-                    f"from dp_template where short_name='{slot_sql}' "
-                    f"and template_id!='{tid_sql}'\"/>"
+                    f"from dp_template where template_name='{slot_sql}'\"/>"
                 )
             # 第二条：写井槽名；勾选校正槽口坐标时再用本行自带的 template_north / template_east
             sets = [f"short_name='{slot_sql}'", f"template_name='{slot_sql}'"]
@@ -3583,6 +3582,20 @@ def xml_merge_folder(folder, out_prefix='全设计'):
         f.write('\n'.join(output))
 
     return out_path, len(files), len(kept), len(target_lines)
+
+
+def xml_extract_well_ids(content):
+    """提取内容中所有 well_id（按出现顺序去重），用于合并后按井删除数据库记录。
+
+    用严格匹配（属性名前必须是空白），避免把 drill_well_id 也当成井 id。
+    """
+    well_ids, seen = [], set()
+    for line in content.split('\n'):
+        well_id = xml_get_attr(line, 'well_id')
+        if well_id and well_id not in seen:
+            seen.add(well_id)
+            well_ids.append(well_id)
+    return well_ids
 
 
 # ---------- 7.2 提取实钻数据（现场实钻） ----------
@@ -3669,6 +3682,58 @@ def xml_remove_unwanted_lines(content):
 def xml_set_expand_point(content, name):
     """把 <?DataServices ... expandPoint=XXX;?> 改成 name，返回(新内容, 替换次数)"""
     return re.subn(r'expandPoint=[^;?]*', f'expandPoint={name}', content)
+
+
+def xml_remove_design_phase(content):
+    """删除设计阶段（PROTOTYPE/PLAN）数据，返回(新内容, 删除行数, 设计表头ID数)。
+
+    规则：
+      1) CD_DEFINITIVE_SURVEY_HEADER / CD_SURVEY_HEADER 中 phase=PROTOTYPE/PLAN 的
+         def_survey_header_id / survey_header_id 全部记录，行内包含这些 ID 的行一律删除；
+      2) CD_SCENARIO 中 phase=PROTOTYPE/PLAN 的行删除；
+      3) CD_WELLBORE：对应的 CD_DEFINITIVE_SURVEY_HEADER 只有设计阶段、
+         没有任何 ACTUAL 时删除该井眼行。
+    """
+    design_phases = ('PROTOTYPE', 'PLAN')
+    lines = content.split('\n')
+    ids = set()
+    design_wellbores = set()
+    actual_wellbores = set()
+    for line in lines:
+        s = line.strip()
+        if s.startswith('<CD_DEFINITIVE_SURVEY_HEADER'):
+            phase = xml_get_attr_loose(line, 'phase')
+            if phase in design_phases:
+                vid = xml_get_attr_loose(line, 'def_survey_header_id')
+                if vid:
+                    ids.add(vid)
+                wb = xml_get_attr_loose(line, 'wellbore_id')
+                if wb:
+                    design_wellbores.add(wb)
+            elif phase == 'ACTUAL':
+                wb = xml_get_attr_loose(line, 'wellbore_id')
+                if wb:
+                    actual_wellbores.add(wb)
+        elif s.startswith('<CD_SURVEY_HEADER'):
+            if xml_get_attr_loose(line, 'phase') in design_phases:
+                vid = xml_get_attr_loose(line, 'survey_header_id')
+                if vid:
+                    ids.add(vid)
+    drop_wellbores = design_wellbores - actual_wellbores
+
+    kept = []
+    for line in lines:
+        s = line.strip()
+        if s.startswith('<CD_SCENARIO'):
+            if xml_get_attr_loose(line, 'phase') in design_phases:
+                continue
+        elif s.startswith('<CD_WELLBORE'):
+            if xml_get_attr_loose(line, 'wellbore_id') in drop_wellbores:
+                continue
+        if ids and any(v in line for v in ids):
+            continue
+        kept.append(line)
+    return '\n'.join(kept), len(lines) - len(kept), len(ids)
 
 
 def xml_extract_project_target_ids(content):
@@ -4064,7 +4129,8 @@ def xml_split_single_well_files(output_path, content, well_ids, fix_coords=True)
 def xml_extract_recent_actual(filepath, cutoff, split=False, fix_coords=True):
     """提取实钻数据（现场实钻）：保留 ACTUAL 且 create_date 晚于 cutoff 的井，另存为新文件。
     返回(删井行, expandPoint替换, 删整行, 删无效靶点, 删LINKTABLE后无效行,
-          保留井数, 输出路径, 单井文件列表, 井信息文本, 记录文件列表, 本次记录井数)"""
+          删设计行, 设计表头数, 保留井数, 输出路径, 单井文件列表, 井信息文本,
+          记录文件列表, 本次记录井数)"""
     with open(filepath, 'r', encoding='utf-8') as f:
         content = f.read()
     # 处理前先改ID（全局ID + survey_tool_id属性值）
@@ -4075,6 +4141,8 @@ def xml_extract_recent_actual(filepath, cutoff, split=False, fix_coords=True):
     content, deleted, _removed = xml_remove_lines_not_in_well_ids(content, well_ids)
     content, cleaned = xml_remove_unwanted_lines(content)
     content, replaced = xml_set_expand_point(content, 'CD_SCENARIO')
+    # 删除设计阶段（PROTOTYPE/PLAN）：设计表头、引用其 ID 的行、设计场景、仅有设计的井眼
+    content, design_deleted, design_ids = xml_remove_design_phase(content)
 
     # 靶点处理：只保留被 CD_SURVEY_STATION 实际引用过的 target_id
     valid_targets = xml_extract_project_target_ids(content)
@@ -4095,6 +4163,7 @@ def xml_extract_recent_actual(filepath, cutoff, split=False, fix_coords=True):
     single_files = xml_split_single_well_files(output_path, content, well_ids, fix_coords) if split else []
     record_files, record_count = xml_update_spud_record(content, well_ids, cutoff) if well_ids else ([], 0)
     return (deleted, replaced, cleaned, targets_deleted, link_deleted,
+            design_deleted, design_ids,
             len(well_ids), output_path, single_files,
             wells_info, record_files, record_count)
 
@@ -4180,6 +4249,83 @@ def db_make_conn_str(server, database, user, pwd):
 def _sql_quote(value):
     """把 Python 字符串转义为 T-SQL 字面量（防引号注入）"""
     return "N'" + str(value).replace("'", "''") + "'"
+
+
+# 处理导入前井存在的问题.txt：设计提取后按 well_id 清空这 15 张表里的对应行
+DESIGN_DELETE_TABLES = (
+    'CD_DATUM_T',
+    'CD_DEFINITIVE_SURVEY_HEADER_T',
+    'CD_DEFINITIVE_SURVEY_STATION_T',
+    'CD_SCENARIO_T',
+    'CD_SURVEY_HEADER_T',
+    'CD_SURVEY_PROGRAM_T',
+    'CD_SURVEY_STATION_T',
+    'CD_VERTICAL_SECTION_T',
+    'CD_WELL_SOURCE',
+    'CD_WELLBORE_T',
+    'DP_ANNOTATION_T',
+    'DP_MAGNETIC_T',
+    'CD_PROJ_TARG_SCENARIO_LINK',
+    'CD_PROJ_TARG_WELL_LINK',
+    'CD_PROJECT_TARGET_WB_LINK_T',
+)
+
+
+def db_delete_wells(conn_str, well_ids, progress=None):
+    """按 well_id 删除 15 张设计表里的记录（单事务，出错整体回滚）。
+
+    只处理实际存在 well_id 列的表。返回 (删除前总行数, 删除后剩余行数)；
+    总行数包含外键级联删掉的行。
+    EDM 的表上有游标触发器（SYNC_*），每条语句后必须清空残留结果集，
+    否则后续 DELETE 会静默不生效。
+    """
+    ids = [w for w in dict.fromkeys(well_ids) if w]
+    if not ids:
+        return 0, 0
+    batches = [ids[i:i + 500] for i in range(0, len(ids), 500)]
+    with pyodbc.connect(conn_str, timeout=15) as conn:
+        cur = conn.cursor()
+
+        def drain():
+            while cur.nextset():
+                pass
+
+        def run(sql, params=None):
+            cur.execute(sql, params) if params is not None else cur.execute(sql)
+            drain()
+
+        run("SET NOCOUNT ON")
+        cur.execute(
+            "SELECT t.name FROM sys.tables t JOIN sys.columns c "
+            "ON c.object_id = t.object_id AND c.name = 'well_id' "
+            "WHERE t.name IN (%s)" % ','.join('?' * len(DESIGN_DELETE_TABLES)),
+            list(DESIGN_DELETE_TABLES))
+        existing = {row[0] for row in cur.fetchall()}
+        drain()
+        tables = [n for n in DESIGN_DELETE_TABLES if n in existing]
+
+        def count_rows():
+            total = 0
+            for name in tables:
+                for batch in batches:
+                    total += cur.execute(
+                        'SELECT COUNT(*) FROM [dbo].[%s] WHERE well_id IN (%s)'
+                        % (name, ','.join('?' * len(batch))), batch).fetchone()[0]
+                    drain()
+            return total
+
+        before = count_rows()
+        for i, name in enumerate(tables, 1):
+            if progress:
+                progress('正在删除 %s（%d/%d）...'
+                         % (name, i, len(tables)))
+            # 单条 SQL 参数上限 2100，按 500 个 id 分批
+            for batch in batches:
+                run('DELETE FROM [dbo].[%s] WHERE well_id IN (%s)'
+                    % (name, ','.join('?' * len(batch))), batch)
+        after = count_rows()
+        conn.commit()
+    return before, after
 
 
 def db_list_databases(conn_str):
@@ -4343,6 +4489,9 @@ class XmlProcessTab(ttk.Frame):
         ttk.Entry(line2, textvariable=self.var_merge_prefix, width=14).pack(side="left")
         ttk.Label(line2, text="（输出文件名 = 前缀 + 日期.edm.xml，如 全设计20261101.edm.xml）",
                   foreground="#666666").pack(side="left", padx=(6, 0))
+        ttk.Label(self.frm_merge,
+                  text="合并后按 well_id 删除数据库 15 张表中这些井的记录（需确认），删除后必须立即导入生成的文件",
+                  foreground="#C0392B", wraplength=1000).pack(anchor="w", pady=(6, 0))
         ttk.Button(self.frm_merge, text="开始合并", command=self._run_merge).pack(anchor="e", pady=(8, 0))
 
         self.frm_extract = ttk.LabelFrame(outer, text=" ② 提取实钻数据参数 ", padding=(10, 8))
@@ -4361,6 +4510,9 @@ class XmlProcessTab(ttk.Frame):
                         variable=self.var_split).pack(side="left")
         ttk.Checkbutton(line3, text="校正槽口坐标（默认只校正槽口名）",
                         variable=self.var_fix_coords).pack(side="left", padx=(24, 0))
+        ttk.Label(self.frm_extract,
+                  text="提取后按 well_id 删除数据库 15 张表中这些实钻井的记录（需确认），删除后必须立即导入生成的文件",
+                  foreground="#C0392B", wraplength=1000).pack(anchor="w", pady=(4, 0))
         ttk.Button(self.frm_extract, text="开始提取", command=self._run_extract).pack(anchor="e", pady=(4, 0))
 
         self.frm_remove = ttk.LabelFrame(outer, text=" ② 删除非实钻井参数 ", padding=(10, 8))
@@ -4405,6 +4557,10 @@ class XmlProcessTab(ttk.Frame):
         # 已连接状态下切换数据库：自动用新库重连并重新加载油田
         self.cbo_db_name.bind('<<ComboboxSelected>>',
                               lambda _e: self._db_connect() if self._db_conn_str else None)
+        cached = self._db_cached_databases()
+        if cached:
+            self.cbo_db_name['values'] = cached
+        self.after(400, self._db_prefetch_databases)
         # 打开标签页不做任何数据库查询，需用户点「连接数据库」后才访问 SQL
         ttk.Label(line, text="用户：").pack(side="left", padx=(8, 0))
         ttk.Entry(line, textvariable=self.var_db_user, width=6).pack(side="left")
@@ -4593,6 +4749,7 @@ class XmlProcessTab(ttk.Frame):
                 'database': self.var_db_name.get(),
                 'user': self.var_db_user.get(),
                 'pwd': self.var_db_pwd.get(),
+                'databases': list(self.cbo_db_name['values']),
             }
             with open(self._db_creds_path(), 'w', encoding='utf-8') as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
@@ -4617,6 +4774,41 @@ class XmlProcessTab(ttk.Frame):
                 self.var_db_pwd.set(data['pwd'])
         except Exception:
             pass
+
+    def _db_cached_databases(self):
+        """上次连接成功时缓存的库列表（启动时先填进下拉框，避免只有默认值）"""
+        try:
+            with open(self._db_creds_path(), encoding='utf-8') as f:
+                data = json.load(f)
+            dbs = [str(d) for d in data.get('databases') or [] if d]
+        except Exception:
+            dbs = []
+        current = self.var_db_name.get().strip()
+        if current and current not in dbs:
+            dbs.append(current)
+        return dbs
+
+    def _db_prefetch_databases(self):
+        """启动时后台列一次服务器上的库，刷新下拉框（只读）"""
+        if not HAS_ODBC:
+            return
+        conn_str = db_make_conn_str(
+            self.var_db_server.get().strip() or '.\\EDM5000',
+            self.var_db_name.get().strip() or 'EDM',
+            self.var_db_user.get().strip() or 'sa',
+            self.var_db_pwd.get())
+
+        def on_done(databases):
+            if not databases:
+                return
+            current = self.var_db_name.get().strip()
+            values = list(databases)
+            if current and current not in values:
+                values.append(current)
+            self.cbo_db_name['values'] = values
+
+        self._db_submit(lambda: db_list_databases(conn_str), on_done,
+                        lambda _e: None)
 
     def _db_on_project_selected(self, _event=None):
         project_id, _ = self._db_current_scope()
@@ -4776,6 +4968,58 @@ class XmlProcessTab(ttk.Frame):
         self.txt_log.configure(state="disabled")
 
     # ---------- 执行 ----------
+    def _delete_wells_from_db(self, well_ids, out_path, kind):
+        """按 well_id 删除 15 张表里的记录，删除成功返回 True。
+
+        kind：'设计'（7.1 设计提取）或 '实钻'（7.2 提取实钻数据），只用于提示文案。
+        """
+        server = self.var_db_server.get().strip() or '.\\EDM5000'
+        database = self.var_db_name.get().strip() or 'EDM'
+        user = self.var_db_user.get().strip() or 'sa'
+        pwd = self.var_db_pwd.get()
+        self._log(f"删除目标：{server} / {database}")
+        if not HAS_ODBC:
+            self._log("未安装 pyodbc，跳过数据库删除")
+            messagebox.showerror(
+                "缺少 pyodbc",
+                f"生成的文件已保留：{os.path.basename(out_path)}\n\n"
+                "但本机缺少 pyodbc，无法按 well_id 删除数据库记录。", parent=self)
+            return False
+        if not messagebox.askyesno(
+                "确认删除数据库记录",
+                f"即将按 well_id 删除 {len(well_ids)} 口{kind}井在 15 张表中的记录，"
+                "删除后不可恢复。\n\n"
+                f"数据库：{server} / {database}\n\n"
+                "删除完成后必须立即导入刚生成的文件。\n\n是否继续？",
+                icon='warning', parent=self):
+            self._log("已取消数据库删除（生成文件保留）")
+            return False
+
+        self.var_status.set("正在删除数据库记录，请稍候…")
+        self.update_idletasks()
+        try:
+            before_total, after_total = db_delete_wells(
+                db_make_conn_str(server, database, user, pwd), well_ids,
+                progress=self._log)
+        except Exception as e:
+            self._log(f"数据库删除失败：{e}")
+            messagebox.showerror(
+                "删除失败",
+                f"数据库删除失败，事务已回滚（没有删除任何行）：\n{e}\n\n"
+                f"生成的文件：{os.path.basename(out_path)}", parent=self)
+            return False
+
+        self._log(f"删除前共 {before_total} 行，删除后剩余 {after_total} 行")
+        if after_total:
+            self._log("警告：仍有行未删除，请核查")
+        messagebox.showwarning(
+            "必须立即导入",
+            f"已在 {server} / {database} 中删除所有{kind}数据对应的井：{len(well_ids)} 口"
+            f"（删除前 {before_total} 行，剩余 {after_total} 行）。\n\n"
+            f"请立即马上导入刚生成的文件：\n{os.path.basename(out_path)}\n\n"
+            "导入完成前，这些井在数据库中没有任何数据！", parent=self)
+        return True
+
     def _run_merge(self):
         folder = self.var_merge_folder.get().strip()
         if not folder or not os.path.isdir(folder):
@@ -4795,10 +5039,29 @@ class XmlProcessTab(ttk.Frame):
             return
         self._log(f"已生成：{out_path}")
         self._log(f"源文件：{file_count} 个；保留行：{kept_count} 行；靶点：{target_count} 个")
-        self.var_status.set(f"合并完成：{os.path.basename(out_path)}")
-        messagebox.showinfo(
-            "完成", f"合并完成！\n\n源文件：{file_count} 个\n保留行：{kept_count} 行\n"
-            f"靶点：{target_count} 个\n\n输出：{os.path.basename(out_path)}", parent=self)
+
+        # 记录这批单井设计用到的 well_id，用于删库后重新导入
+        well_ids = []
+        try:
+            with open(out_path, encoding='utf-8') as f:
+                well_ids = xml_extract_well_ids(f.read())
+        except OSError as e:
+            self._log(f"读取生成文件失败，跳过数据库删除：{e}")
+        self._log(f"记录 well_id：{len(well_ids)} 个（{'、'.join(well_ids)}）")
+        if not well_ids:
+            self.var_status.set(f"合并完成：{os.path.basename(out_path)}")
+            messagebox.showinfo(
+                "完成", f"合并完成！\n\n源文件：{file_count} 个\n保留行：{kept_count} 行\n"
+                f"靶点：{target_count} 个\n\n输出：{os.path.basename(out_path)}\n\n"
+                "文件中没有 well_id，未执行数据库删除。", parent=self)
+            return
+
+        if not self._delete_wells_from_db(well_ids, out_path, '设计'):
+            self.var_status.set(
+                f"合并完成（未删除数据库记录）：{os.path.basename(out_path)}")
+            return
+        self.var_status.set(
+            f"合并完成，已删除数据库记录：{os.path.basename(out_path)}")
 
     def _run_extract(self):
         path = self.var_extract_file.get().strip()
@@ -4819,6 +5082,7 @@ class XmlProcessTab(ttk.Frame):
         self.update_idletasks()
         try:
             (deleted, replaced, cleaned, targets_deleted, link_deleted,
+             design_deleted, design_ids,
              kept_wells, output_path, single_files,
              wells_info, record_files, record_count) = xml_extract_recent_actual(
                 path, cutoff, split, fix_coords)
@@ -4830,6 +5094,7 @@ class XmlProcessTab(ttk.Frame):
         self._log(f"新文件：{output_path}")
         self._log(f"删除行：{deleted}；历史/链接清理：{cleaned} 行；expandPoint 替换：{replaced} 处；"
                   f"删无效靶点：{targets_deleted} 行；删 LINKTABLE 后无效行：{link_deleted} 行；"
+                  f"删设计：{design_deleted} 行（{design_ids} 个设计表头）；"
                   f"保留井：{kept_wells} 口")
         if single_files:
             self._log(f"单井文件：{len(single_files)} 个（同目录，按井名命名）")
@@ -4838,6 +5103,19 @@ class XmlProcessTab(ttk.Frame):
         if record_files:
             names = '、'.join(os.path.basename(p) for p in record_files)
             self._log(f"\n开钻记录已更新：{record_count} 口井写入 {names}（脚本目录，按年累计、井名去重）")
+
+        # 记录保留的实钻井 well_id，用于删库后重新导入
+        well_ids = []
+        try:
+            with open(output_path, encoding='utf-8') as f:
+                well_ids = xml_extract_well_ids(f.read())
+        except OSError as e:
+            self._log(f"读取生成文件失败，跳过数据库删除：{e}")
+        self._log(f"记录 well_id：{len(well_ids)} 个（{'、'.join(well_ids)}）")
+        if well_ids and self._delete_wells_from_db(well_ids, output_path, '实钻'):
+            self.var_status.set(
+                f"提取完成，已删除数据库记录：{os.path.basename(output_path)}")
+            return
 
         self.var_status.set(f"提取完成：{os.path.basename(output_path)}")
         messagebox.showinfo(

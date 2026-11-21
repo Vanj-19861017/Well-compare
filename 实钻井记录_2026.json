@@ -2,6 +2,45 @@
   "year": 2026,
   "records": [
     {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R05(4#,TD,CGS)",
+      "井槽名": "#04",
+      "井id": "AFCWN9xtI5",
+      "wellbore_id": "1o4XPetiat",
+      "wellbore_name": "R05 DEFINITIVE",
+      "开钻日期": "2026-03-08",
+      "序号": 1
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R25(1#,TD,CGS)",
+      "井槽名": "#01",
+      "井id": "f5wgWp4YSv",
+      "wellbore_id": "ofpeC5FaQ5",
+      "wellbore_name": "R25 DEFINITIVE",
+      "开钻日期": "2026-03-08",
+      "序号": 2
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R19H(10#,TD,CGS)",
+      "井槽名": "#10",
+      "井id": "9564J0id6N",
+      "wellbore_id": "6TzGGPZNcP",
+      "wellbore_name": "R19H DEFINTIVE",
+      "开钻日期": "2026-03-09",
+      "序号": 3
+    },
+    {
       "油田名": "KL EXPLORATION WELL",
       "平台名": "KL10-6",
       "平台id": "pZCupokEDI",
@@ -12,7 +51,176 @@
       "wellbore_id": "cPqqnPibXd",
       "wellbore_name": "KL10-6-19dSa",
       "开钻日期": "2026-04-21",
-      "序号": 1
+      "序号": 4
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R24",
+      "井槽名": "#03",
+      "井id": "FdomK3a6rD",
+      "wellbore_id": "23PjwoF8N3",
+      "wellbore_name": "R27",
+      "开钻日期": "2026-04-26",
+      "序号": 5
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R02(3#,TD,CGS)",
+      "井槽名": "#03",
+      "井id": "sVPLDkjMOT",
+      "wellbore_id": "s8X1bBJT4n",
+      "wellbore_name": "R02 DEFINITIVE",
+      "开钻日期": "2026-05-07",
+      "序号": 6
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R12(1#,TD,CGS)",
+      "井槽名": "#01",
+      "井id": "QSRGXka3vt",
+      "wellbore_id": "jMtGi0UbFD",
+      "wellbore_name": "R12 DEFINITIVE",
+      "开钻日期": "2026-05-12",
+      "序号": 7
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R07(4#,TD,CGS)",
+      "井槽名": "#04",
+      "井id": "2mRApSUDU2",
+      "wellbore_id": "Vn3vz6kZfD",
+      "wellbore_name": "R07 DEFINITIVE",
+      "开钻日期": "2026-06-01",
+      "序号": 8
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R23(2#,TD,CGS)",
+      "井槽名": "#02",
+      "井id": "KoVbNLWRiw",
+      "wellbore_id": "4YsAAckmvH",
+      "wellbore_name": "R23 DEFINTIVE",
+      "开钻日期": "2026-06-07",
+      "序号": 9
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R17H(16#,TD,CGS)",
+      "井槽名": "#16",
+      "井id": "25HM1zYpUg",
+      "wellbore_id": "ZsMuZuE54U",
+      "wellbore_name": "R17H DEFINITIVE",
+      "开钻日期": "2026-06-13",
+      "序号": 10
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R42",
+      "井槽名": "#05",
+      "井id": "p4qTqFosXM",
+      "wellbore_id": "buPh80SVbK",
+      "wellbore_name": "R42",
+      "开钻日期": "2026-07-10",
+      "序号": 11
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R16P(05#,TD)",
+      "井槽名": "R16P/R06(#05)",
+      "井id": "dx28DbrZuW",
+      "wellbore_id": "kTJX7MB004",
+      "wellbore_name": "R16P1 DEFINITIVE",
+      "开钻日期": "2026-07-27",
+      "序号": 12
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R13(15#,TD)",
+      "井槽名": "R13(#15)",
+      "井id": "sv1ZwDuABK",
+      "wellbore_id": "KqWIw7PJ9d",
+      "wellbore_name": "R13 DEFINITIVE",
+      "开钻日期": "2026-07-28",
+      "序号": 13
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R15H(18#,TD)",
+      "井槽名": "R15(#18)",
+      "井id": "1Ub5AF9ywx",
+      "wellbore_id": "aOhCmoH0l4",
+      "wellbore_name": "R15H DEFINITIVE",
+      "开钻日期": "2026-07-31",
+      "序号": 14
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R14H(12#,TD,CGS)",
+      "井槽名": "R14H(#12)",
+      "井id": "M1MmZMmJ82",
+      "wellbore_id": "wzA9g1Ltaw",
+      "wellbore_name": "R14H DEFINITIVE",
+      "开钻日期": "2026-09-12",
+      "序号": 15
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R18(22#,TD,CGS)",
+      "井槽名": "R18/R21(#22)",
+      "井id": "dEZtr5i2aq",
+      "wellbore_id": "l8CJaH4OGR",
+      "wellbore_name": "R18 DEFINITIVE",
+      "开钻日期": "2026-09-14",
+      "序号": 16
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R21(22#,TD)",
+      "井槽名": "R18/R21(#22)",
+      "井id": "GBqKyZ1vSm",
+      "wellbore_id": "vV668vI8Bw",
+      "wellbore_name": "R21 DEFINTIVE",
+      "开钻日期": "2026-09-14",
+      "序号": 17
     },
     {
       "油田名": "CFD6-4",
@@ -25,7 +233,46 @@
       "wellbore_id": "NkBeokt5oe",
       "wellbore_name": "B56H",
       "开钻日期": "2026-10-07",
-      "序号": 2
+      "序号": 18
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R04(09#,TD,CGS)",
+      "井槽名": "R04H(#09)",
+      "井id": "PX31CgxoiI",
+      "wellbore_id": "twLC9gw8nJ",
+      "wellbore_name": "R04",
+      "开钻日期": "2026-10-11",
+      "序号": 19
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R20H(17#&#xFF0C;TD,CGS)",
+      "井槽名": "R20(#17)",
+      "井id": "fVWdxDpjsH",
+      "wellbore_id": "Iy1dk8Ucw0",
+      "wellbore_name": "R20H DEFINTIVE",
+      "开钻日期": "2026-10-24",
+      "序号": 20
+    },
+    {
+      "油田名": "PL",
+      "平台名": "PL19-3WHPR",
+      "平台id": "gyTOWiV9Wj",
+      "槽口id": "zHmcM",
+      "井名": "R03(2#,TD,CGS)",
+      "井槽名": "R03/R23(#02)",
+      "井id": "ZKrS38joSM",
+      "wellbore_id": "7aNndM0yWi",
+      "wellbore_name": "R03 DEFINITIVE",
+      "开钻日期": "2026-10-27",
+      "序号": 21
     },
     {
       "油田名": "WHP",
@@ -38,7 +285,7 @@
       "wellbore_id": "djz3RynoHY",
       "wellbore_name": "D72 DEFINITIVE",
       "开钻日期": "2026-11-05",
-      "序号": 3
+      "序号": 22
     },
     {
       "油田名": "WHP",
@@ -51,7 +298,7 @@
       "wellbore_id": "baxTt8I1FK",
       "wellbore_name": "D66H",
       "开钻日期": "2026-11-06",
-      "序号": 4
+      "序号": 23
     },
     {
       "油田名": "WHP",
@@ -64,7 +311,7 @@
       "wellbore_id": "baxTt8I1FK",
       "wellbore_name": "D66H",
       "开钻日期": "2026-11-06",
-      "序号": 5
+      "序号": 24
     },
     {
       "油田名": "CFD6-4",
@@ -77,7 +324,7 @@
       "wellbore_id": "ZEpF7GXP8n",
       "wellbore_name": "B54H",
       "开钻日期": "2026-11-07",
-      "序号": 6
+      "序号": 25
     },
     {
       "油田名": "KL6-1",
@@ -90,7 +337,7 @@
       "wellbore_id": "QL1BnsF5rS",
       "wellbore_name": "A16H",
       "开钻日期": "2026-11-08",
-      "序号": 7,
+      "序号": 26,
       "模板id": "s6q6x",
       "平台槽口名": "A16H(7#)"
     },
@@ -105,7 +352,7 @@
       "wellbore_id": "8a38JIFZu2",
       "wellbore_name": "D69",
       "开钻日期": "2026-11-08",
-      "序号": 8
+      "序号": 27
     },
     {
       "油田名": "WHP",
@@ -118,7 +365,7 @@
       "wellbore_id": "8a38JIFZu2",
       "wellbore_name": "D69",
       "开钻日期": "2026-11-08",
-      "序号": 9
+      "序号": 28
     },
     {
       "油田名": "WHP",
@@ -131,7 +378,7 @@
       "wellbore_id": "b8phwvMtxQ",
       "wellbore_name": "D68H DEFINITIVE",
       "开钻日期": "2026-11-14",
-      "序号": 10
+      "序号": 29
     }
   ]
 }
