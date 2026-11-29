@@ -3611,6 +3611,8 @@ XML_REMOVE_LINE_PREFIXES = (
 )
 # 整行删除规则：包含这些片段的行一律删除
 XML_REMOVE_LINE_CONTAINS = ('<CD_CHANGE_HISTORY_JOURNAL',)
+# 7.2 单井 EDM 输出子文件夹（与源文件同目录）
+XML_SINGLE_WELL_DIR = '近期完钻单井EDM'
 
 
 def xml_is_survey_header(line):
@@ -4084,7 +4086,8 @@ def xml_split_single_well_files(output_path, content, well_ids, fix_coords=True)
     tail = lines[end:]
     names = xml_extract_well_common_names(content)
     _project_name, site_names, well_sites, *_ = xml_extract_scope_names(content)
-    out_dir = os.path.dirname(output_path)
+    out_dir = os.path.join(os.path.dirname(output_path), XML_SINGLE_WELL_DIR)
+    os.makedirs(out_dir, exist_ok=True)
     out_paths = []
     for well_id in sorted(well_ids):
         site_id = well_sites.get(well_id, '')
@@ -4126,7 +4129,8 @@ def xml_split_single_well_files(output_path, content, well_ids, fix_coords=True)
     return out_paths
 
 
-def xml_extract_recent_actual(filepath, cutoff, split=False, fix_coords=True):
+def xml_extract_recent_actual(filepath, cutoff, split=False, fix_coords=True,
+                              drop_design=True):
     """提取实钻数据（现场实钻）：保留 ACTUAL 且 create_date 晚于 cutoff 的井，另存为新文件。
     返回(删井行, expandPoint替换, 删整行, 删无效靶点, 删LINKTABLE后无效行,
           删设计行, 设计表头数, 保留井数, 输出路径, 单井文件列表, 井信息文本,
@@ -4142,7 +4146,10 @@ def xml_extract_recent_actual(filepath, cutoff, split=False, fix_coords=True):
     content, cleaned = xml_remove_unwanted_lines(content)
     content, replaced = xml_set_expand_point(content, 'CD_SCENARIO')
     # 删除设计阶段（PROTOTYPE/PLAN）：设计表头、引用其 ID 的行、设计场景、仅有设计的井眼
-    content, design_deleted, design_ids = xml_remove_design_phase(content)
+    if drop_design:
+        content, design_deleted, design_ids = xml_remove_design_phase(content)
+    else:
+        design_deleted, design_ids = 0, 0
 
     # 靶点处理：只保留被 CD_SURVEY_STATION 实际引用过的 target_id
     valid_targets = xml_extract_project_target_ids(content)
@@ -4166,6 +4173,87 @@ def xml_extract_recent_actual(filepath, cutoff, split=False, fix_coords=True):
             design_deleted, design_ids,
             len(well_ids), output_path, single_files,
             wells_info, record_files, record_count)
+
+
+# ---------- 平台/井名更新记录表（Excel，按次追加） ----------
+DESIGN_UPDATE_ROOT = r'D:\我的文档\桌面\设计更新'
+ACTUAL_DATA_ROOT = r'D:\我的文档\桌面\实钻数据'
+DESIGN_UPDATE_BOOK = '设计更新记录表.xlsx'
+ACTUAL_RECORD_BOOK = '钻记录更新表.xlsx'
+RECORD_HEADERS = ('序号', '平台名', '井名')
+
+
+def xml_group_wells_by_site(content, well_ids=None):
+    """按平台归并井名（保持 CD_WELL 出现顺序），返回 [(平台名, [井名, ...]), ...]"""
+    _, site_names, well_sites, _, _, _ = xml_extract_scope_names(content)
+    allowed = set(well_ids) if well_ids else None
+    groups = OrderedDict()
+    for line in content.split('\n'):
+        if not line.strip().startswith('<CD_WELL'):
+            continue
+        name = xml_get_attr_loose(line, 'well_common_name')
+        well_id = xml_get_attr_loose(line, 'well_id')
+        if not name or not well_id or (allowed is not None and well_id not in allowed):
+            continue
+        site = site_names.get(well_sites.get(well_id, ''), '')
+        names = groups.setdefault(site, [])
+        if name not in names:
+            names.append(name)
+    return list(groups.items())
+
+
+def _record_text_width(value):
+    """列宽估算：中文/全角按 2 个字符宽"""
+    return sum(2 if ord(ch) > 127 else 1 for ch in str(value))
+
+
+def append_update_record(root_dir, book_name, entries):
+    """把本次 [(平台名, [井名, ...]), ...] 追加到记录表。
+    序号续接已有最大值，井名用空格连接，列宽按内容调整。返回 (路径, 新增行数)。"""
+    os.makedirs(root_dir, exist_ok=True)
+    path = os.path.join(root_dir, book_name)
+    if os.path.isfile(path):
+        workbook = load_workbook(path)
+        sheet = workbook.active
+    else:
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.title = '更新记录'
+        sheet.append(RECORD_HEADERS)
+
+    last_no = 0
+    for (value,) in sheet.iter_rows(min_row=2, min_col=1, max_col=1, values_only=True):
+        if isinstance(value, int):
+            last_no = max(last_no, value)
+
+    rows = []
+    for i, (site, names) in enumerate(entries, last_no + 1):
+        sheet.append([i, site, ' '.join(names)])
+        rows.append((i, site, ' '.join(names)))
+
+    thin = Side(style='thin', color='BFBFBF')
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    for cell in sheet[1][:len(RECORD_HEADERS)]:
+        cell.font = Font(bold=True, color='FFFFFF')
+        cell.fill = PatternFill('solid', fgColor=HEADER_BG.lstrip('#'))
+        cell.alignment = Alignment(horizontal='center', vertical='center')
+        cell.border = border
+
+    widths = [_record_text_width(h) for h in RECORD_HEADERS]
+    for row in sheet.iter_rows(min_row=1, max_col=len(RECORD_HEADERS), values_only=True):
+        for idx, value in enumerate(row):
+            widths[idx] = max(widths[idx], _record_text_width(value if value is not None else ''))
+    for idx, width in enumerate(widths, 1):
+        sheet.column_dimensions[get_column_letter(idx)].width = min(max(width + 2, 8), 200)
+    for row in sheet.iter_rows(min_row=2, max_col=len(RECORD_HEADERS)):
+        for cell in row:
+            cell.border = border
+            cell.alignment = Alignment(
+                horizontal='center' if cell.column == 1 else 'left', vertical='center')
+    sheet.freeze_panes = 'A2'
+
+    workbook.save(path)
+    return path, len(rows)
 
 
 # ---------- 7.3 删除非实钻井（外挂设计） ----------
@@ -4455,6 +4543,7 @@ class XmlProcessTab(ttk.Frame):
             value=(datetime.date.today() - datetime.timedelta(days=60)).isoformat())
         self.var_split = tk.BooleanVar(value=False)
         self.var_fix_coords = tk.BooleanVar(value=False)
+        self.var_drop_design = tk.BooleanVar(value=True)
         self.var_remove_file = tk.StringVar()
         self.var_status = tk.StringVar(value='请选择上方功能并完成参数设置')
         self._build_ui()
@@ -4510,6 +4599,8 @@ class XmlProcessTab(ttk.Frame):
                         variable=self.var_split).pack(side="left")
         ttk.Checkbutton(line3, text="校正槽口坐标（默认只校正槽口名）",
                         variable=self.var_fix_coords).pack(side="left", padx=(24, 0))
+        ttk.Checkbutton(line3, text="去掉设计数据（PROTOTYPE / PLAN）",
+                        variable=self.var_drop_design).pack(side="left", padx=(24, 0))
         ttk.Label(self.frm_extract,
                   text="提取后按 well_id 删除数据库 15 张表中这些实钻井的记录（需确认），删除后必须立即导入生成的文件",
                   foreground="#C0392B", wraplength=1000).pack(anchor="w", pady=(4, 0))
@@ -5041,10 +5132,11 @@ class XmlProcessTab(ttk.Frame):
         self._log(f"源文件：{file_count} 个；保留行：{kept_count} 行；靶点：{target_count} 个")
 
         # 记录这批单井设计用到的 well_id，用于删库后重新导入
-        well_ids = []
+        well_ids, out_content = [], ''
         try:
             with open(out_path, encoding='utf-8') as f:
-                well_ids = xml_extract_well_ids(f.read())
+                out_content = f.read()
+            well_ids = xml_extract_well_ids(out_content)
         except OSError as e:
             self._log(f"读取生成文件失败，跳过数据库删除：{e}")
         self._log(f"记录 well_id：{len(well_ids)} 个（{'、'.join(well_ids)}）")
@@ -5055,6 +5147,15 @@ class XmlProcessTab(ttk.Frame):
                 f"靶点：{target_count} 个\n\n输出：{os.path.basename(out_path)}\n\n"
                 "文件中没有 well_id，未执行数据库删除。", parent=self)
             return
+
+        # 7.1 点「开始合并」时写入设计更新记录表（按平台归并井名，序号续接）
+        try:
+            entries = xml_group_wells_by_site(out_content, well_ids)
+            rec_path, rec_rows = append_update_record(
+                DESIGN_UPDATE_ROOT, DESIGN_UPDATE_BOOK, entries)
+            self._log(f"设计更新记录：{rec_rows} 个平台已追加到 {rec_path}")
+        except Exception as e:
+            self._log(f"写入设计更新记录表失败：{e}")
 
         if not self._delete_wells_from_db(well_ids, out_path, '设计'):
             self.var_status.set(
@@ -5075,9 +5176,10 @@ class XmlProcessTab(ttk.Frame):
             return
         split = self.var_split.get()
         fix_coords = self.var_fix_coords.get()
+        drop_design = self.var_drop_design.get()
         self._clear_log()
         self._log(f"源文件：{path}\n筛选日期：{cutoff}（保留晚于该日的 ACTUAL 井）\n"
-                  f"拆分单井：{split}\n校正槽口坐标：{fix_coords}\n")
+                  f"拆分单井：{split}\n校正槽口坐标：{fix_coords}\n去掉设计数据：{drop_design}\n")
         self.var_status.set("正在提取，请稍候…")
         self.update_idletasks()
         try:
@@ -5085,7 +5187,7 @@ class XmlProcessTab(ttk.Frame):
              design_deleted, design_ids,
              kept_wells, output_path, single_files,
              wells_info, record_files, record_count) = xml_extract_recent_actual(
-                path, cutoff, split, fix_coords)
+                path, cutoff, split, fix_coords, drop_design)
         except Exception as e:
             self.var_status.set("提取失败")
             self._log(f"错误：{e}")
@@ -5097,7 +5199,7 @@ class XmlProcessTab(ttk.Frame):
                   f"删设计：{design_deleted} 行（{design_ids} 个设计表头）；"
                   f"保留井：{kept_wells} 口")
         if single_files:
-            self._log(f"单井文件：{len(single_files)} 个（同目录，按井名命名）")
+            self._log(f"单井文件：{len(single_files)} 个（{XML_SINGLE_WELL_DIR} 文件夹，按井名命名）")
         if wells_info:
             self._log("\n保留井信息：\n" + wells_info)
         if record_files:
@@ -5105,13 +5207,24 @@ class XmlProcessTab(ttk.Frame):
             self._log(f"\n开钻记录已更新：{record_count} 口井写入 {names}（脚本目录，按年累计、井名去重）")
 
         # 记录保留的实钻井 well_id，用于删库后重新导入
-        well_ids = []
+        well_ids, out_content = [], ''
         try:
             with open(output_path, encoding='utf-8') as f:
-                well_ids = xml_extract_well_ids(f.read())
+                out_content = f.read()
+            well_ids = xml_extract_well_ids(out_content)
         except OSError as e:
             self._log(f"读取生成文件失败，跳过数据库删除：{e}")
         self._log(f"记录 well_id：{len(well_ids)} 个（{'、'.join(well_ids)}）")
+
+        # 7.2 点「开始提取」时写入钻记录更新表（按平台归并井名，序号续接）
+        if well_ids:
+            try:
+                entries = xml_group_wells_by_site(out_content, well_ids)
+                rec_path, rec_rows = append_update_record(
+                    ACTUAL_DATA_ROOT, ACTUAL_RECORD_BOOK, entries)
+                self._log(f"钻记录更新：{rec_rows} 个平台已追加到 {rec_path}")
+            except Exception as e:
+                self._log(f"写入钻记录更新表失败：{e}")
         if well_ids and self._delete_wells_from_db(well_ids, output_path, '实钻'):
             self.var_status.set(
                 f"提取完成，已删除数据库记录：{os.path.basename(output_path)}")
