@@ -3599,7 +3599,8 @@ def xml_extract_well_ids(content):
 
 
 # ---------- 7.2 提取实钻数据（现场实钻） ----------
-XML_SURVEY_HEADER_PREFIXES = ('<CD_SURVEY_HEADER', '<CD_DEFINITIVE_SURVEY_HEADER')
+# 日期比对只认 CD_DEFINITIVE_SURVEY_HEADER（定稿测斜头）的 create_date
+XML_SURVEY_HEADER_PREFIXES = ('<CD_DEFINITIVE_SURVEY_HEADER',)
 # 整行删除规则：以这些标签开头的行一律删除
 XML_REMOVE_LINE_PREFIXES = (
     '<DP_TOOL_TERM',
@@ -3608,6 +3609,7 @@ XML_REMOVE_LINE_PREFIXES = (
     '<CD_PROJECT_TARGET_SITE_LINK',
     '<CD_PROJ_TARG_WELL_LINK',
     '<CD_PROJ_TARG_SCENARIO_LINK',
+    '<DP_ANTICOL',
 )
 # 整行删除规则：包含这些片段的行一律删除
 XML_REMOVE_LINE_CONTAINS = ('<CD_CHANGE_HISTORY_JOURNAL',)
@@ -3616,7 +3618,7 @@ XML_SINGLE_WELL_DIR = '近期完钻单井EDM'
 
 
 def xml_is_survey_header(line):
-    """判断是否为测斜头行（兼容两种表名）"""
+    """判断是否为定稿测斜头行（CD_DEFINITIVE_SURVEY_HEADER）"""
     return line.strip().startswith(XML_SURVEY_HEADER_PREFIXES)
 
 
@@ -3641,7 +3643,8 @@ def xml_parse_create_date(value):
 
 
 def xml_extract_actual_survey_create_dates(content, cutoff):
-    """提取测斜头中 phase="ACTUAL" 且 create_date 晚于 cutoff 的 well_id -> 最新日期"""
+    """CD_DEFINITIVE_SURVEY_HEADER 中 phase="ACTUAL" 且 create_date 晚于 cutoff
+    的 well_id -> 最新日期。只用定稿测斜头的 create_date，不参考 CD_SURVEY_HEADER。"""
     dates = {}
     for line in content.split('\n'):
         if xml_is_survey_header(line):
@@ -3868,11 +3871,10 @@ SPUD_RECORD_HEADER = '序列号\t油田名\t平台名\t井名\t井id\twellborena
 
 
 def xml_extract_actual_wellbores(content, cutoff):
-    """well_id -> (最新ACTUAL测斜日期, 该测斜的wellbore_id)"""
+    """well_id -> (最新ACTUAL定稿测斜日期, 该测斜的wellbore_id)"""
     info = {}
     for line in content.split('\n'):
-        s = line.strip()
-        if s.startswith(('<CD_SURVEY_HEADER', '<CD_DEFINITIVE_SURVEY_HEADER')):
+        if xml_is_survey_header(line):
             if xml_get_attr_loose(line, 'phase') != 'ACTUAL':
                 continue
             d = xml_parse_create_date(xml_get_attr_loose(line, 'create_date'))
@@ -4592,7 +4594,7 @@ class XmlProcessTab(ttk.Frame):
         line2 = ttk.Frame(self.frm_extract); line2.pack(fill="x", pady=(6, 0))
         ttk.Label(line2, text="日期：").pack(side="left")
         ttk.Entry(line2, textvariable=self.var_extract_date, width=14).pack(side="left")
-        ttk.Label(line2, text="（YYYY-MM-DD，create_date 晚于此日期的 ACTUAL 井才保留）",
+        ttk.Label(line2, text="（YYYY-MM-DD，CD_DEFINITIVE_SURVEY_HEADER.create_date 晚于此日期的 ACTUAL 井才保留）",
                   foreground="#666666").pack(side="left", padx=(6, 0))
         line3 = ttk.Frame(self.frm_extract); line3.pack(fill="x", pady=(6, 0))
         ttk.Checkbutton(line3, text="生成单井 EDM 文件（按 well_id 拆分）",
