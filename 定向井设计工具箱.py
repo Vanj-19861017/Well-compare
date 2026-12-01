@@ -3518,7 +3518,7 @@ def xml_add_dp_template_updates(lines, fix_coords=True):
                 out.append(
                     '<execsql command="update dp_template set '
                     f"short_name='{slot_sql}_old', template_name='{slot_sql}_old' "
-                    f"from dp_template where template_name='{slot_sql}'\"/>"
+                    f"from dp_template where site_id='{sid_sql}' and template_name='{slot_sql}' and template_id!='{tid_sql}'\"/>"
                 )
             # 第二条：写井槽名；勾选校正槽口坐标时再用本行自带的 template_north / template_east
             sets = [f"short_name='{slot_sql}'", f"template_name='{slot_sql}'"]
@@ -3530,7 +3530,7 @@ def xml_add_dp_template_updates(lines, fix_coords=True):
             out.append(
                 '<execsql command="update dp_template set '
                 + ', '.join(sets)
-                + f" from dp_template dp where dp.site_id='{sid_sql}' and dp.template_id='{tid_sql}'\"/>"
+                + f" from dp_template where site_id='{sid_sql}' and template_id='{tid_sql}'\"/>"
             )
     return out
 
